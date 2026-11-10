@@ -1,0 +1,167 @@
+--- /Users/teshnizi/Projects/leiden-uc/experiments/upstream_a98331d/train_STSSDL.py	2026-11-10 20:33:57
++++ model_STSSDL/train_STSSDL.py	2026-11-10 22:05:40
+@@ -50,7 +50,7 @@
+     model = STSSDL(num_nodes=args.num_nodes, input_dim=args.input_dim, output_dim=args.output_dim, horizon=args.horizon, 
+                  rnn_units=args.rnn_units, rnn_layers=args.rnn_layers, cheb_k = args.cheb_k, prototype_num=args.prototype_num, 
+                  prototype_dim=args.prototype_dim, tod_embed_dim=args.tod_embed_dim, adj_mx = adjs, cl_decay_steps=args.cl_decay_steps, 
+-                 use_curriculum_learning=args.use_curriculum_learning, use_STE=args.use_STE, adaptive_embedding_dim=args.adaptive_embedding_dim,node_embedding_dim=args.node_embedding_dim,input_embedding_dim=args.input_embedding_dim,device=device).to(device)
++                 use_curriculum_learning=args.use_curriculum_learning, use_STE=args.use_STE, adaptive_embedding_dim=args.adaptive_embedding_dim,node_embedding_dim=args.node_embedding_dim,input_embedding_dim=args.input_embedding_dim,device=device, no_ssdl=args.no_ssdl).to(device)
+     return model
+ 
+ def prepare_x_y(x, y):
+@@ -120,7 +120,25 @@
+     min_val_loss = float('inf')
+     wait = 0
+     batches_seen = 0
+-    for epoch_num in range(args.epochs):
++    start_epoch = 0
++    # Group 27: continue a stopped run from the last checkpoint
++    if args.resume and os.path.exists(ckpt_path):
++        ckpt = torch.load(ckpt_path, map_location='cpu')
++        model.load_state_dict(ckpt['model'])
++        optimizer.load_state_dict(ckpt['optimizer'])
++        lr_scheduler.load_state_dict(ckpt['lr_scheduler'])
++        start_epoch = ckpt['epoch'] + 1
++        batches_seen = ckpt['batches_seen']
++        min_val_loss = ckpt['min_val_loss']
++        wait = ckpt['wait']
++        np.random.set_state(ckpt['np_rng'])
++        torch.set_rng_state(ckpt['torch_rng'].cpu())
++        if torch.cuda.is_available(): torch.cuda.set_rng_state(ckpt['cuda_rng'].cpu())
++        logger.info(f'Resumed from epoch {start_epoch}')
++        if ckpt['stopped_early']:
++            start_epoch = args.epochs   # this run had already finished training
++    stopped_early = False
++    for epoch_num in range(start_epoch, args.epochs):
+         start_time = time.time()
+         model = model.train()
+         data_iter = data['train_loader']
+@@ -135,12 +153,17 @@
+             y_true = y
+ 
+             mae_loss = masked_mae_loss(y_pred, y_true) # masked_mae_loss(y_pred, y_true)
+-            contrastive_loss = ContrastiveLoss(contra_loss=args.contra_loss, mask=mask, temp=args.temp)
++            if args.no_ssdl:
++                # Group 27: the backbone has no prototypes, so only the MAE loss
++                loss_c = torch.zeros(1)
++                loss_d = torch.zeros(1)
++                loss = mae_loss
++            else:
++                contrastive_loss = ContrastiveLoss(contra_loss=args.contra_loss, mask=mask, temp=args.temp)
++                loss_c = contrastive_loss.calculate(query[0], pos[0], neg[0], mask[0])
++                loss_d = F.l1_loss(query_simi.detach(), pos_simi)
++                loss = mae_loss + args.lamb_c * loss_c + args.lamb_d * loss_d
+             
+-            loss_c = contrastive_loss.calculate(query[0], pos[0], neg[0], mask[0])
+-            loss_d = F.l1_loss(query_simi.detach(), pos_simi)
+-            loss = mae_loss + args.lamb_c * loss_c + args.lamb_d * loss_d
+-            
+             mae_losses.append(mae_loss.item())
+             contra_losses.append(loss_c.item())
+             deviation_losses.append(loss_d.item())
+@@ -161,7 +184,9 @@
+         message = 'Epoch [{}/{}] ({}) train_loss: {:.4f}, train_mae_loss: {:.4f}, train_contra_loss: {:.4f}, train_deviation_loss: {:.4f}, val_loss: {:.4f}, lr: {:.6f}, {:.2f}s'.format(epoch_num + 1, args.epochs, batches_seen, train_loss, train_mae_loss, train_contra_loss, train_deviation_loss, val_loss, optimizer.param_groups[0]['lr'], (end_time2 - start_time))
+         logger.info(message)
+         
+-        test_loss, _, _ = evaluate(model, 'test')
++        # Group 27: the test pass after every epoch is only for logging, we skip it
++        if not args.skip_epoch_test:
++            test_loss, _, _ = evaluate(model, 'test')
+         logger.info("\n")
+         
+         if val_loss < min_val_loss:
+@@ -172,16 +197,33 @@
+             wait += 1
+             if wait == args.patience:
+                 logger.info('Early stopping at epoch: %d' % (epoch_num + 1))
+-                break
++                stopped_early = True
++        # Group 27: checkpoint after every epoch so that a stopped job can resume
++        torch.save({'model': model.state_dict(), 'optimizer': optimizer.state_dict(),
++                    'lr_scheduler': lr_scheduler.state_dict(), 'epoch': epoch_num,
++                    'batches_seen': batches_seen, 'min_val_loss': min_val_loss, 'wait': wait,
++                    'np_rng': np.random.get_state(), 'torch_rng': torch.get_rng_state(),
++                    'cuda_rng': torch.cuda.get_rng_state() if torch.cuda.is_available() else None,
++                    'stopped_early': stopped_early}, ckpt_path)
++        with open(epochlog_path, 'a') as f:
++            f.write(f'{epoch_num + 1},{train_mae_loss:.4f},{val_loss:.4f},{end_time2 - start_time:.2f}\n')
++        if stopped_early:
++            break
+     
+     logger.info('=' * 35 + 'Best val_loss model performance' + '=' * 35)
+     logger.info('=' * 22 + 'Better results might be found from model at different epoch' + '=' * 22)
+     model = get_model()
+     model.load_state_dict(torch.load(modelpt_path))
+     start=time.time()
+-    test_loss, _, _ = evaluate(model, 'test')
++    test_loss, ys_true, ys_pred = evaluate(model, 'test')
+     end=time.time()
+     logger.info(f"Inference Time: {(end-start):.2f}s")
++    # Group 27: keep the prediction of every test window for the per-bin evaluation
++    np.savez_compressed(pred_path, pred=ys_pred[..., 0].cpu().numpy().astype(np.float32),
++                        true=ys_true[..., 0].cpu().numpy().astype(np.float32), t=data['t_test'])
++    n_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
++    with open(f'{path}/done.txt', 'w') as f:
++        f.write(f'params {n_params}\n')
+ 
+ #########################################################################################    
+ parser = argparse.ArgumentParser()
+@@ -220,8 +262,17 @@
+ parser.add_argument("--adaptive_embedding_dim", type=int,default=48, help="use spatio-temporal adaptive embedding")
+ parser.add_argument("--node_embedding_dim", type=int,default=20, help="use spatio-temporal adaptive embedding")
+ parser.add_argument("--input_embedding_dim", type=int,default=128, help="use spatio-temporal adaptive embedding")
++
++# Group 27: our extra arguments
++parser.add_argument('--data_dir', type=str, default='', help='folder with trainhis/valhis/testhis.npz (default ../DATASET)')
++parser.add_argument('--save_dir', type=str, default='', help='folder for this run (default ../save/DATASET_STSSDL_time)')
++parser.add_argument('--no_ssdl', action='store_true', help='GCRU backbone without deviation learning')
++parser.add_argument('--resume', action='store_true', help='continue from checkpoint.pt in save_dir')
++parser.add_argument('--keep_seed', action='store_true', help='use --seed instead of the seed hard coded per dataset')
++parser.add_argument('--skip_epoch_test', type=eval, choices=[True, False], default='True', help='skip the test pass after every epoch')
+ 
+ args = parser.parse_args()
++seed_from_command_line = args.seed
+ num_nodes_dict={
+     "METRLA": 207,
+     "PEMSBAY": 325,
+@@ -357,13 +408,27 @@
+     args.tod_embed_dim=16 #TOD embedding
+     args.adaptive_embedding_dim=0
+     
++# Group 27: the authors overwrite --seed per dataset above (METRLA 999, PEMS08
++# a random seed); with --keep_seed we use our own seed
++if args.keep_seed:
++    args.seed = seed_from_command_line
++
+ model_name = 'STSSDL'
+ timestring = time.strftime('%Y%m%d%H%M%S', time.localtime())
+ path = f'../save/{args.dataset}_{model_name}_{timestring}'
++if args.save_dir:
++    path = args.save_dir
+ logging_path = f'{path}/{model_name}_{timestring}_logging.txt'
+ score_path = f'{path}/{model_name}_{timestring}_scores.txt'
+ epochlog_path = f'{path}/{model_name}_{timestring}_epochlog.txt'
+ modelpt_path = f'{path}/{model_name}_{timestring}.pt'
++if args.save_dir:
++    # fixed names so that --resume finds the files again
++    logging_path = f'{path}/logging.txt'
++    epochlog_path = f'{path}/epochlog.csv'
++    modelpt_path = f'{path}/best_model.pt'
++ckpt_path = f'{path}/checkpoint.pt'
++pred_path = f'{path}/test_predictions.npz'
+ if not os.path.exists(path): os.makedirs(path)
+ shutil.copy2(sys.argv[0], path)
+ shutil.copy2(f'{model_name}.py', path)
+@@ -404,8 +469,11 @@
+ #####################################################################################################
+ 
+ data = {}
++data_dir = args.data_dir if args.data_dir else f'../{args.dataset}'
+ for category in ['train', 'val', 'test']:
+-    cat_data = np.load(os.path.join(f'../{args.dataset}', category + 'his.npz'))
++    cat_data = np.load(os.path.join(data_dir, category + 'his.npz'))
++    # our files also store t (the last input step of every window); the authors' files do not
++    data['t_' + category] = cat_data['t'] if 't' in cat_data.files else np.arange(len(cat_data['x']))
+     data['x_' + category] = np.nan_to_num(cat_data['x']) if True in np.isnan(cat_data['x']) else cat_data['x']
+     data['y_' + category] = np.nan_to_num(cat_data['y']) if True in np.isnan(cat_data['y']) else cat_data['y']
+ scaler = StandardScaler(mean=data['x_train'][..., 0].mean(), std=data['x_train'][..., 0].std())

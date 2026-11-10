@@ -1,0 +1,7 @@
+# Python 3.9, for the ST-SSDL training, the data preparation and the evaluation (ALICE, module CUDA/11.7.0)
+torch==1.13.1+cu117
+numpy==1.21.5
+pandas==1.5.1
+scipy==1.10.1
+tables==3.9.2
+torchinfo==1.8.0

@@ -2,7 +2,7 @@
 
 Project of Group 27 for the course Urban Computing at Leiden University (2026 to 2027).
 
-**Status: planning stage.** This repository has no code and no results yet. We add the files week by week, and we update this page when they exist.
+**Status (November 2026):** the code is done and the runs are on ALICE. `RUNS.md` lists every job we ran and what came out. The tables in `results/` grow as runs finish.
 
 ## The question
 
@@ -25,7 +25,8 @@ ST-SSDL is a traffic forecasting model from the paper "How Different from the Pa
 ## Repository structure
 
 ```
-patches/           our changes to the authors' ST-SSDL code
+patches/           our changes to the authors' ST-SSDL code, as diff files
+model_STSSDL/      the authors' model and training script with these changes applied
 data_prep/         anchor preparation script and anchor tests
 jobs/              Slurm job scripts for ALICE
 envs/              conda environment files
@@ -33,6 +34,7 @@ evaluation/        deviation score, bins, metrics, statistical tests, ACF, Moran
 foundation_model/  Chronos-Bolt and Chronos-2 inference
 results/           result tables
 figures/           figures for the report and the slides
+RUNS.md            log of all ALICE jobs
 ```
 
 Each folder has a short README that says what goes in it.
@@ -49,15 +51,25 @@ All links come from our proposal (checked on 8 October 2026).
 
 ## How to run
 
-There is nothing to run yet, because our code does not exist yet. The first step starts from the authors' code (not ours):
+Everything runs from the folder of the authors' code, with our files copied next to theirs.
 
 ```
 git clone https://github.com/Jimmy-7664/ST-SSDL
 cd ST-SSDL
 git checkout a98331d
+mkdir model_g27 data_g27
+cp <this repo>/model_STSSDL/*.py model_g27/
+cp <this repo>/data_prep/*.py data_g27/
 ```
 
-The authors' code needs Python 3.9, PyTorch 1.13.1, numpy 1.21.5 and pandas 1.5.1. We will build this environment with Miniconda on ALICE with the CUDA 11.7.0 module. Chronos needs Python 3.10 or newer, so it gets a second environment. When our scripts exist, this page will list the exact commands to rebuild every table of the report.
+Environments (`envs/`): `requirements_stssdl.txt` (Python 3.9) for training, data and evaluation, and `requirements_chronos.txt` (Python 3.11) for Chronos.
+
+1. Data. `sbatch jobs/prep_data.slurm PEMS08` (and `METRLA`) makes the authors' window files and our five anchor variants in `data_g27/`. Then `sbatch jobs/test_anchors.slurm PEMS08` checks them: our "fixed" files must be the same as the authors' files, and the last-week anchor must equal the value one week earlier. It prints `ALL OK`.
+2. Training. `sbatch jobs/train_config.slurm PEMS08 roll3` trains one configuration with seeds 1, 2 and 3 (three runs on one GPU). The configurations are `fixed`, `last`, `roll3`, `expand`, `tod`, `backbone` (no deviation learning) and `repro` (the authors' files and settings, unchanged). Each run saves `test_predictions.npz` and can resume from `checkpoint.pt`.
+3. Chronos. Download the weights once on the login node, then `sbatch jobs/chronos.slurm "bolt_day bolt_week c2_week c2_past_roll3 c2_future_roll3"`.
+4. Evaluation. `sbatch jobs/eval.slurm PEMS08` computes the deviation bins, the two baselines, ACF and Moran's I, and the tables `metrics.csv` and `tests.csv`. `python figures/plot_results.py results/PEMS08/metrics.csv figures/fig_bins_PEMS08.pdf` and `python figures/plot_acf.py results/PEMS08/acf.npy results/METRLA/acf.npy figures/fig_acf.pdf` make the figures.
+
+The paths in the job scripts point to our ALICE home folder (`~/uc_ssdl/`); change them for another machine.
 
 ## Team
 

@@ -1,0 +1,5 @@
+# Python 3.11, for Chronos-Bolt and Chronos-2 (inference only)
+torch==2.5.1+cu121
+chronos-forecasting==2.3.2
+transformers==4.57.6   # transformers 5.x does not import with torch 2.5
+accelerate==1.15.0
