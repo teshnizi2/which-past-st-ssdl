@@ -1,1 +1,5 @@
 model_a,model_b,group,n_windows,mae_diff_a_minus_b,ci_low,ci_high,share_a_wins,p_wilcoxon,p_holm
+backbone,fixed,all,298,0.4332,0.2902,0.5763,0.302,2.923e-15,1.169e-14
+backbone,fixed,low,112,0.2051,0.04669,0.3723,0.4107,0.04273,0.04273
+backbone,fixed,medium,89,0.6293,0.4802,0.7452,0.1573,3.708e-10,1.112e-09
+backbone,fixed,high,97,0.4651,0.2994,0.6598,0.3093,1.08e-07,2.159e-07
