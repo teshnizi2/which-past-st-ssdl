@@ -1,0 +1,37 @@
+#!/bin/bash
+#SBATCH --job-name=g27_train
+#SBATCH --partition=gpu-l4-24g,gpu-a100-80g
+#SBATCH --gres=gpu:1
+#SBATCH --time=2-00:00:00
+#SBATCH --cpus-per-task=6
+#SBATCH --mem=48G
+#SBATCH --output=/home/s5014158/uc_ssdl/logs/%x_%j.out
+# Trains one configuration with three seeds at the same time on one GPU
+# (the models are small, so one GPU has room for three runs).
+# Usage: sbatch train_config.slurm DATASET CONFIG
+#   CONFIG = fixed | last | roll3 | expand | tod | backbone | repro
+#   repro = the authors' own window files and their seed lines (step 1)
+DS=$1
+CFG=$2
+SEEDS=${3:-"1 2 3"}
+cd ~/uc_ssdl/ST-SSDL/model_g27
+PY=~/uc_ssdl/env39/bin/python
+nvidia-smi --query-gpu=name,memory.total --format=csv
+for S in $SEEDS; do
+  RUN=~/uc_ssdl/runs/${DS}_${CFG}_s${S}
+  if [ -f $RUN/done.txt ]; then echo "$RUN already done"; continue; fi
+  EXTRA="--keep_seed --seed $S --resume"
+  if [ "$CFG" = "repro" ]; then
+    EXTRA="--resume"                                    # authors' data and seed lines
+  elif [ "$CFG" = "backbone" ]; then
+    EXTRA="$EXTRA --no_ssdl --data_dir ../data_g27/${DS}_fixed"
+  else
+    EXTRA="$EXTRA --data_dir ../data_g27/${DS}_${CFG}"
+  fi
+  mkdir -p $RUN
+  echo "start $RUN with $EXTRA"
+  $PY train_STSSDL.py --dataset $DS --save_dir $RUN $EXTRA > $RUN/stdout.txt 2>&1 &
+  sleep 60   # do not load the data files of three runs at the same moment
+done
+wait
+for S in $SEEDS; do tail -n 6 ~/uc_ssdl/runs/${DS}_${CFG}_s${S}/stdout.txt; done
