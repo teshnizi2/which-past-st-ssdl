@@ -33,7 +33,9 @@ def load_runs():
         name = os.path.basename(os.path.dirname(f))[len(dataset) + 1:]
         config = name.rsplit("_s", 1)[0] if "_s" in name and name.rsplit("_s", 1)[1].isdigit() else name
         d = np.load(f)
-        assert np.array_equal(d["t"], bins["t"]), name
+        # the repro run (authors' own script) counts t from the first test window
+        t = d["t"] + bins["t"][0] if d["t"][0] == 0 else d["t"]
+        assert np.array_equal(t, bins["t"]), name
         found.setdefault(config, []).append((d["pred"], d["true"]))
     return found
 
