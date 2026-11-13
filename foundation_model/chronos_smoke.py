@@ -1,3 +1,5 @@
+# Quick test of the Chronos API on a GPU node with random data:
+# output shapes, and time per 1024 series for Bolt and Chronos-2.
 import numpy as np, torch, time
 from chronos import BaseChronosPipeline, Chronos2Pipeline
 H=12

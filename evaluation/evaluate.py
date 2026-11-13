@@ -61,9 +61,9 @@ groups = {"all": np.arange(len(bins["t"]))}
 for k, name in enumerate(BIN_NAMES):
     groups[name] = np.where(bins["bin_in"] == k)[0]
 
-# ---- table of metrics ----
+# table of metrics
 # sensors: "all", and "no_copies" without the sensors whose test period is a
-# copy of the week before (robustness check, see deviation_bins.py)
+# copy of the week before (extra check, see deviation_bins.py)
 num_sensors = next(iter(all_runs.values()))[0][1].shape[2]
 SENSOR_SETS = {"all": np.arange(num_sensors),
                "no_copies": np.setdiff1d(np.arange(num_sensors), bins["copy_sensors"])}
@@ -80,7 +80,7 @@ with open(os.path.join(out, "metrics.csv"), "w") as f:
     for r in rows:
         f.write(",".join(str(x) if not isinstance(x, float) else f"{x:.4f}" for x in r) + "\n")
 
-# ---- paired tests ----
+# paired tests
 mean_err = {c: np.mean([window_mae(p, y) for p, y in s], axis=0) for c, s in all_runs.items()}
 every12 = np.arange(0, len(bins["t"]), 12)
 day = bins["t"] // 288

@@ -24,7 +24,7 @@ variant, data_root, runs = sys.argv[1], sys.argv[2], sys.argv[3]
 BATCH = int(os.environ.get("CHRONOS_BATCH", "1024"))
 H = 12
 
-# ---- full series of the value and the two anchors, rebuilt from the window files ----
+# full series of the value and the two anchors, rebuilt from the window files
 values = np.load(os.path.join(os.path.dirname(data_root.rstrip("/")), "PEMS08", "PEMS08.npz"))["data"][..., 0].astype(np.float32)
 num_steps, num_sensors = values.shape
 

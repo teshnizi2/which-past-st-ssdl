@@ -2,9 +2,9 @@
 # Two short analyses with methods from the course.
 #
 # 1. ACF (as in Assignment 1): the autocorrelation function of every sensor,
-#    up to two weeks, averaged over the sensors. We pick the prominent cycle
-#    by the ACF score itself: the highest peak after the first hour, and we
-#    compare the scores at one day (288 steps) and one week (2016 steps).
+#    up to two weeks, averaged over the sensors. The main cycle is the
+#    highest peak after the first hour. We also print the ACF at one day
+#    (288 steps) and one week (2016 steps).
 #
 # 2. Moran's I (as in Assignment 2): spatial autocorrelation of the deviation
 #    score per sensor over the sensor graph, with the adjacency matrix of the
@@ -34,7 +34,7 @@ else:
         adj = pickle.load(f, encoding="latin1")[2]
 adj = np.asarray(adj, dtype=float)
 
-# ---------- 1. ACF ----------
+# 1. ACF
 MAX_LAG = 2 * 2016
 x = np.where(values == 0, np.nan, values)
 acf = np.zeros(MAX_LAG + 1)
@@ -65,7 +65,7 @@ lines = [f"ACF averaged over {used} sensors, lags up to {MAX_LAG} steps ({MAX_LA
 lines += [f"  {k:5d}  {k / 288:5.2f} d  {acf[k]:.3f}" for k in peaks]
 np.save(os.path.join(out, "acf.npy"), acf)
 
-# ---------- 2. Moran's I ----------
+# 2. Moran's I
 W = (adj > 0).astype(float)
 W = np.maximum(W, W.T)             # undirected
 np.fill_diagonal(W, 0)

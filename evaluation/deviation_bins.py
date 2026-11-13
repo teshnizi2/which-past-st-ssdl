@@ -8,7 +8,7 @@
 #
 # We also compute
 #   - the same score on the target hour (to see how often the two bins differ)
-#   - the score with the fixed anchor of the paper in place of R (robustness check)
+#   - the score with the fixed anchor of the paper in place of R (as a check)
 #   - D per sensor (mean over the test windows), for Moran's I
 #
 # Run (from the ST-SSDL folder):  python deviation_bins.py PEMS08 data_g27/PEMS08_fixed out.npz
