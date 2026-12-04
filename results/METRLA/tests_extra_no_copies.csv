@@ -1,0 +1,9 @@
+model_a,model_b,group,n_windows,mae_diff_a_minus_b,ci_low,ci_high,share_a_wins,p_wilcoxon,p_holm
+chronos_c2_future_fixed,fixed,all,526,0.2172,0.1691,0.2654,0.2662,2.226e-34,1.558e-33
+chronos_c2_future_fixed,fixed,low,180,0.1317,0.1002,0.1658,0.2611,6.432e-13,1.286e-12
+chronos_c2_future_fixed,fixed,medium,172,0.2088,0.1573,0.2622,0.314,7.905e-09,7.905e-09
+chronos_c2_future_fixed,fixed,high,167,0.3532,0.271,0.4419,0.1976,1.367e-18,4.102e-18
+chronos_c2_week,fixed,all,526,0.3854,0.3382,0.4385,0.1445,3.551e-62,2.84e-61
+chronos_c2_week,fixed,low,180,0.2889,0.2394,0.3446,0.1722,5.012e-22,2.506e-21
+chronos_c2_week,fixed,medium,172,0.3587,0.302,0.4228,0.1512,3.953e-20,1.581e-19
+chronos_c2_week,fixed,high,167,0.4954,0.4103,0.5891,0.09581,9.069e-24,5.441e-23
