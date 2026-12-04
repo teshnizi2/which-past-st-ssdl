@@ -1,5 +1,5 @@
 --- /Users/teshnizi/Projects/leiden-uc/experiments/upstream_a98331d/train_STSSDL.py	2026-11-10 20:33:57
-+++ model_STSSDL/train_STSSDL.py	2026-11-10 22:05:40
++++ model_STSSDL/train_STSSDL.py	2026-12-02 16:29:38
 @@ -50,7 +50,7 @@
      model = STSSDL(num_nodes=args.num_nodes, input_dim=args.input_dim, output_dim=args.output_dim, horizon=args.horizon, 
                   rnn_units=args.rnn_units, rnn_layers=args.rnn_layers, cheb_k = args.cheb_k, prototype_num=args.prototype_num, 
@@ -70,9 +70,13 @@
          logger.info("\n")
          
          if val_loss < min_val_loss:
-@@ -172,16 +197,33 @@
+@@ -170,18 +195,36 @@
+             torch.save(model.state_dict(), modelpt_path)
+         elif val_loss >= min_val_loss:
              wait += 1
-             if wait == args.patience:
+-            if wait == args.patience:
++            # Group 27: with --min_epochs the run never stops before that epoch
++            if wait >= args.patience and epoch_num + 1 >= args.min_epochs:
                  logger.info('Early stopping at epoch: %d' % (epoch_num + 1))
 -                break
 +                stopped_early = True
@@ -106,7 +110,7 @@
  
  #########################################################################################    
  parser = argparse.ArgumentParser()
-@@ -220,8 +262,17 @@
+@@ -220,8 +263,18 @@
  parser.add_argument("--adaptive_embedding_dim", type=int,default=48, help="use spatio-temporal adaptive embedding")
  parser.add_argument("--node_embedding_dim", type=int,default=20, help="use spatio-temporal adaptive embedding")
  parser.add_argument("--input_embedding_dim", type=int,default=128, help="use spatio-temporal adaptive embedding")
@@ -117,6 +121,7 @@
 +parser.add_argument('--no_ssdl', action='store_true', help='GCRU backbone without deviation learning')
 +parser.add_argument('--resume', action='store_true', help='continue from checkpoint.pt in save_dir')
 +parser.add_argument('--keep_seed', action='store_true', help='use --seed instead of the seed hard coded per dataset')
++parser.add_argument('--min_epochs', type=int, default=0, help='no early stop before this epoch (0 = the authors\' rule)')
 +parser.add_argument('--skip_epoch_test', type=eval, choices=[True, False], default='True', help='skip the test pass after every epoch')
  
  args = parser.parse_args()
@@ -124,7 +129,7 @@
  num_nodes_dict={
      "METRLA": 207,
      "PEMSBAY": 325,
-@@ -357,13 +408,27 @@
+@@ -357,13 +410,27 @@
      args.tod_embed_dim=16 #TOD embedding
      args.adaptive_embedding_dim=0
      
@@ -152,7 +157,7 @@
  if not os.path.exists(path): os.makedirs(path)
  shutil.copy2(sys.argv[0], path)
  shutil.copy2(f'{model_name}.py', path)
-@@ -404,8 +469,11 @@
+@@ -404,8 +471,11 @@
  #####################################################################################################
  
  data = {}

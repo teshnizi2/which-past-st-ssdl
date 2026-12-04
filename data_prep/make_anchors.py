@@ -14,6 +14,9 @@
 #   roll3   mean of the same slot over the last three weeks (k = 3)
 #   expand  mean of the same slot over all past weeks (k = all)
 #   tod     mean of the same time of day over all past days (no weekday)
+#   fixed_train  like fixed, but only over the steps that the training windows
+#           use (the paper says train days; the released code also uses the
+#           validation days). Test windows are the same in both.
 # Zeros count as missing. If a past-only anchor has no valid past week, it
 # takes the value of the tod anchor.
 #
@@ -21,8 +24,13 @@
 # first week, because there the past-only anchors have no past week. The
 # validation and test windows are the same as in the released code.
 #
+# With --next_hour, channel 2 of each input step holds the anchor 12 steps
+# (one hour) later, so the model sees the anchor of the hour it forecasts.
+# This is what Chronos-2 gets as a future covariate.
+#
 # Run (from the ST-SSDL folder):
 #   python make_anchors.py --dataset PEMS08 --anchor roll3 --out PEMS08_roll3
+#   python make_anchors.py --dataset PEMS08 --anchor fixed --next_hour --out PEMS08_fixed_next
 
 import argparse
 import os
@@ -34,11 +42,13 @@ STEPS_PER_WEEK = 7 * STEPS_PER_DAY
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--dataset", choices=["PEMS08", "METRLA"], default="PEMS08")
-parser.add_argument("--anchor", choices=["fixed", "last", "roll3", "expand", "tod"], default="fixed")
+parser.add_argument("--anchor", choices=["fixed", "fixed_train", "last", "roll3", "expand", "tod"], default="fixed")
 parser.add_argument("--root", default=".", help="folder of the authors' repository")
 parser.add_argument("--out", required=True)
 parser.add_argument("--keep_first_week", action="store_true",
                     help="keep the first-week training windows (only for the anchor tests)")
+parser.add_argument("--next_hour", action="store_true",
+                    help="put the anchor of the forecast hour (12 steps later) in channel 2")
 args = parser.parse_args()
 
 
@@ -121,6 +131,13 @@ def main():
     print(args.dataset, "steps", num_steps, "sensors", num_sensors, "anchor", args.anchor)
     if args.anchor == "fixed":
         anchor = fixed_anchor(values, slot, np.asarray(times <= fixed_end))
+    elif args.anchor == "fixed_train":
+        # last step that any training window touches (its last target step),
+        # with the same split as below
+        num_train = round((num_steps - 23) * (0.6 if args.dataset == "PEMS08" else 0.7))
+        last_train_step = (num_train - 1) + 11 + 12
+        print("fixed_train uses steps 0 to", last_train_step, "=", times[last_train_step])
+        anchor = fixed_anchor(values, slot, np.arange(num_steps) <= last_train_step)
     else:
         day = tod_anchor(values_nan, time_of_day)
         if args.anchor == "tod":
@@ -135,6 +152,10 @@ def main():
     tid = np.asarray((times - times.normalize()) / pd.Timedelta(days=1))
     data = np.stack([values, np.repeat(tid[:, None], num_sensors, axis=1), anchor], axis=-1)
     x, y, ts, x_offsets, y_offsets = make_windows(data)
+    if args.next_hour:
+        # input step t + o gets the anchor of step t + o + 12; the last window
+        # ends 12 steps before the data ends, so these steps always exist
+        x[..., 2] = np.stack([anchor[t + x_offsets + 12] for t in ts])
 
     # the same split as the released code
     num_samples = x.shape[0]

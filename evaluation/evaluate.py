@@ -81,40 +81,57 @@ with open(os.path.join(out, "metrics.csv"), "w") as f:
         f.write(",".join(str(x) if not isinstance(x, float) else f"{x:.4f}" for x in r) + "\n")
 
 # paired tests
-mean_err = {c: np.mean([window_mae(p, y) for p, y in s], axis=0) for c, s in all_runs.items()}
 every12 = np.arange(0, len(bins["t"]), 12)
 day = bins["t"] // 288
+
+
+def paired_tests(pairs, sens, filename):
+    # one Wilcoxon test and one bootstrap interval per pair and bin, Holm over the file
+    mean_err = {c: np.mean([window_mae(p[..., sens], y[..., sens]) for p, y in s], axis=0) for c, s in all_runs.items()}
+    tests = []
+    for a, b in pairs:
+        if a not in mean_err or b not in mean_err:
+            continue
+        for g, idx in groups.items():
+            # windows whose targets are all missing have no error and are left out
+            idx = idx[np.isfinite(mean_err[a][idx] - mean_err[b][idx])]
+            sel = np.intersect1d(idx, every12)
+            diff = mean_err[a][sel] - mean_err[b][sel]
+            p = wilcoxon(diff).pvalue
+            # block bootstrap over test days of the MAE difference (all windows of the group)
+            d_all = mean_err[a][idx] - mean_err[b][idx]
+            days = np.unique(day[idx])
+            boot = []
+            for _ in range(2000):
+                pick = rng.choice(days, len(days), replace=True)
+                boot.append(np.concatenate([d_all[day[idx] == d] for d in pick]).mean())
+            lo, hi = np.percentile(boot, [2.5, 97.5])
+            tests.append([a, b, g, len(sel), d_all.mean(), lo, hi, np.mean(diff < 0), p])
+    # Holm correction over all tests in this file
+    order = np.argsort([t[-1] for t in tests])
+    m = len(tests)
+    running = 0
+    for rank, i in enumerate(order):
+        running = max(running, min(1.0, (m - rank) * tests[i][-1]))
+        tests[i].append(running)
+    with open(os.path.join(out, filename), "w") as f:
+        f.write("model_a,model_b,group,n_windows,mae_diff_a_minus_b,ci_low,ci_high,share_a_wins,p_wilcoxon,p_holm\n")
+        for t in tests:
+            f.write(",".join(str(x) if isinstance(x, (str, int, np.integer)) else f"{x:.4g}" for x in t) + "\n")
+    print("wrote", os.path.join(out, filename), len(tests), "tests")
+
+
 pairs = [("backbone", "fixed")]                                 # RQ1
 pairs += [(a, "fixed") for a in ["last", "roll3", "expand", "tod"]]   # RQ2
-pairs += [(c, "fixed") for c in mean_err if c.startswith("chronos")]  # RQ3
-tests = []
-for a, b in pairs:
-    if a not in mean_err or b not in mean_err:
-        continue
-    for g, idx in groups.items():
-        # windows whose targets are all missing have no error and are left out
-        idx = idx[np.isfinite(mean_err[a][idx] - mean_err[b][idx])]
-        sel = np.intersect1d(idx, every12)
-        diff = mean_err[a][sel] - mean_err[b][sel]
-        p = wilcoxon(diff).pvalue
-        # block bootstrap over test days of the MAE difference (all windows of the group)
-        d_all = mean_err[a][idx] - mean_err[b][idx]
-        days = np.unique(day[idx])
-        boot = []
-        for _ in range(2000):
-            pick = rng.choice(days, len(days), replace=True)
-            boot.append(np.concatenate([d_all[day[idx] == d] for d in pick]).mean())
-        lo, hi = np.percentile(boot, [2.5, 97.5])
-        tests.append([a, b, g, len(sel), d_all.mean(), lo, hi, np.mean(diff < 0), p])
-# Holm correction over all tests
-order = np.argsort([t[-1] for t in tests])
-m = len(tests)
-running = 0
-for rank, i in enumerate(order):
-    running = max(running, min(1.0, (m - rank) * tests[i][-1]))
-    tests[i].append(running)
-with open(os.path.join(out, "tests.csv"), "w") as f:
-    f.write("model_a,model_b,group,n_windows,mae_diff_a_minus_b,ci_low,ci_high,share_a_wins,p_wilcoxon,p_holm\n")
-    for t in tests:
-        f.write(",".join(str(x) if isinstance(x, (str, int, np.integer)) else f"{x:.4g}" for x in t) + "\n")
-print("wrote", os.path.join(out, "metrics.csv"), "and tests.csv")
+pairs += [(c, "fixed") for c in all_runs if c.startswith("chronos")]  # RQ3
+paired_tests(pairs, SENSOR_SETS["all"], "tests.csv")
+
+# extra runs after the meeting with Jay (2 Dec): the next-hour anchor, the
+# train-only anchor, no early stop before epoch 100, and Chronos against the
+# next-hour anchor. Kept in their own file so tests.csv stays as it was.
+extra = [("fixed_next", "fixed"), ("fixed_train", "fixed"), ("fixed_long", "fixed"),
+         ("chronos_c2_future_fixed", "fixed_next"), ("chronos_c2_week", "fixed_next"),
+         ("chronos_c2_future_fixed", "fixed"), ("chronos_c2_week", "fixed")]
+paired_tests(extra, SENSOR_SETS["all"], "tests_extra.csv")
+paired_tests(extra, SENSOR_SETS["no_copies"], "tests_extra_no_copies.csv")
+print("wrote", os.path.join(out, "metrics.csv"))

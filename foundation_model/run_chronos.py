@@ -1,5 +1,5 @@
 # run_chronos.py
-# Zero-shot Chronos forecasts for every PEMS08 test window (no fine-tuning),
+# Zero-shot Chronos forecasts for every test window (no fine-tuning),
 # one series per sensor. Saved as test_predictions.npz like the trained runs,
 # with the median (quantile 0.5) as the forecast.
 #
@@ -11,8 +11,9 @@
 #   c2_future_<a>   Chronos-2, one week, anchor <a> over the context and the next hour
 #   with <a> = fixed or roll3
 #
-# Run:  python run_chronos.py VARIANT DATA_ROOT RUNS_FOLDER
-#   DATA_ROOT holds PEMS08_fixed and PEMS08_roll3 (our window files)
+# Run:  python run_chronos.py VARIANT DATA_ROOT RUNS_FOLDER [DATASET]
+#   DATA_ROOT holds <DATASET>_fixed and <DATASET>_roll3 (our window files)
+#   DATASET is PEMS08 (default) or METRLA
 
 import sys
 import os
@@ -21,24 +22,35 @@ import numpy as np
 import torch
 
 variant, data_root, runs = sys.argv[1], sys.argv[2], sys.argv[3]
+DS = sys.argv[4] if len(sys.argv) > 4 else "PEMS08"
 BATCH = int(os.environ.get("CHRONOS_BATCH", "1024"))
 H = 12
 
 # full series of the value and the two anchors, rebuilt from the window files
-values = np.load(os.path.join(os.path.dirname(data_root.rstrip("/")), "PEMS08", "PEMS08.npz"))["data"][..., 0].astype(np.float32)
+if DS == "PEMS08":
+    values = np.load(os.path.join(os.path.dirname(data_root.rstrip("/")), "PEMS08", "PEMS08.npz"))["data"][..., 0].astype(np.float32)
+else:
+    # METR-LA comes as an .h5 file; we take the values from our window files
+    # with every window kept (METRLA_fixed_full), so no extra package is needed
+    parts = [np.load(os.path.join(data_root, "METRLA_fixed_full", s + "his.npz")) for s in ["train", "val", "test"]]
+    last = max(int(f["t"][-1]) for f in parts) + H
+    values = np.zeros((last + 1, parts[0]["x"].shape[2]), dtype=np.float32)
+    for f in parts:
+        values[f["t"][:, None] + np.arange(-11, 1)] = f["x"][..., 0]
+        values[f["t"][:, None] + np.arange(1, H + 1)] = f["y"][..., 0]
 num_steps, num_sensors = values.shape
 
 
 def anchor_series(name):
     a = np.full((num_steps, num_sensors), np.nan, dtype=np.float32)
     for split in ["train", "val", "test"]:
-        f = np.load(os.path.join(data_root, f"PEMS08_{name}", split + "his.npz"))
+        f = np.load(os.path.join(data_root, f"{DS}_{name}", split + "his.npz"))
         a[f["t"]] = f["x"][:, -1, :, 2]
         a[f["t"][:, None] + np.arange(1, H + 1)] = f["y"][..., 2]
     return a
 
 
-test = np.load(os.path.join(data_root, "PEMS08_fixed", "testhis.npz"))
+test = np.load(os.path.join(data_root, f"{DS}_fixed", "testhis.npz"))
 t_test = test["t"]
 true = test["y"][..., 0]
 # zeros are missing values: Chronos takes NaN as missing
@@ -86,7 +98,7 @@ for b0 in range(0, len(pairs), BATCH):
         print(f"{variant}: {done}/{len(pairs)} series, {time.time() - start:.0f}s", flush=True)
 
 pred = np.nan_to_num(pred)
-folder = os.path.join(runs, f"PEMS08_chronos_{variant}")
+folder = os.path.join(runs, f"{DS}_chronos_{variant}")
 os.makedirs(folder, exist_ok=True)
 np.savez_compressed(os.path.join(folder, "test_predictions.npz"), pred=pred, true=true, t=t_test)
 m = true != 0

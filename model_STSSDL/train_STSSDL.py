@@ -195,7 +195,8 @@ def traintest_model():
             torch.save(model.state_dict(), modelpt_path)
         elif val_loss >= min_val_loss:
             wait += 1
-            if wait == args.patience:
+            # Group 27: with --min_epochs the run never stops before that epoch
+            if wait >= args.patience and epoch_num + 1 >= args.min_epochs:
                 logger.info('Early stopping at epoch: %d' % (epoch_num + 1))
                 stopped_early = True
         # Group 27: checkpoint after every epoch so that a stopped job can resume
@@ -269,6 +270,7 @@ parser.add_argument('--save_dir', type=str, default='', help='folder for this ru
 parser.add_argument('--no_ssdl', action='store_true', help='GCRU backbone without deviation learning')
 parser.add_argument('--resume', action='store_true', help='continue from checkpoint.pt in save_dir')
 parser.add_argument('--keep_seed', action='store_true', help='use --seed instead of the seed hard coded per dataset')
+parser.add_argument('--min_epochs', type=int, default=0, help='no early stop before this epoch (0 = the authors\' rule)')
 parser.add_argument('--skip_epoch_test', type=eval, choices=[True, False], default='True', help='skip the test pass after every epoch')
 
 args = parser.parse_args()

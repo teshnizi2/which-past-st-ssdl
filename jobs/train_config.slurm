@@ -11,6 +11,9 @@
 # Usage: sbatch train_config.slurm DATASET CONFIG
 #   CONFIG = fixed | last | roll3 | expand | tod | backbone | repro
 #   repro = the authors' own window files and their seed lines (step 1)
+#   fixed_next  = fixed anchor of the forecast hour (make_anchors.py --next_hour)
+#   fixed_train = fixed anchor over the training days only
+#   fixed_long  = fixed anchor, but no early stop before epoch 100
 DS=$1
 CFG=$2
 SEEDS=${3:-"1 2 3"}
@@ -23,6 +26,8 @@ for S in $SEEDS; do
   EXTRA="--keep_seed --seed $S --resume"
   if [ "$CFG" = "repro" ]; then
     EXTRA="--resume"                                    # authors' data and seed lines
+  elif [ "$CFG" = "fixed_long" ]; then
+    EXTRA="$EXTRA --min_epochs 100 --data_dir ../data_g27/${DS}_fixed"
   elif [ "$CFG" = "backbone" ]; then
     EXTRA="$EXTRA --no_ssdl --data_dir ../data_g27/${DS}_fixed"
   else
