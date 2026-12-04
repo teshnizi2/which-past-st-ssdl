@@ -72,7 +72,7 @@ for sname, sens in SENSOR_SETS.items():
     for config, seeds in all_runs.items():
         for g, idx in groups.items():
             for h, steps in HORIZONS.items():
-                vals = np.array([metrics(p[..., sens], y[..., sens], idx, steps) for p, y in seeds])   # seeds x 3
+                vals = np.array([metrics(p[..., sens], y[..., sens], idx, steps) for p, y in seeds])  # seeds x 3
                 mean, std = vals.mean(axis=0), vals.std(axis=0)
                 rows.append([config, len(seeds), g, h, *mean, *std, sname])
 with open(os.path.join(out, "metrics.csv"), "w") as f:
@@ -121,14 +121,13 @@ def paired_tests(pairs, sens, filename):
     print("wrote", os.path.join(out, filename), len(tests), "tests")
 
 
-pairs = [("backbone", "fixed")]                                 # RQ1
-pairs += [(a, "fixed") for a in ["last", "roll3", "expand", "tod"]]   # RQ2
+pairs = [("backbone", "fixed")]  # RQ1
+pairs += [(a, "fixed") for a in ["last", "roll3", "expand", "tod"]]  # RQ2
 pairs += [(c, "fixed") for c in all_runs if c.startswith("chronos")]  # RQ3
 paired_tests(pairs, SENSOR_SETS["all"], "tests.csv")
 
-# extra runs after the meeting with Jay (2 Dec): the next-hour anchor, the
-# train-only anchor, no early stop before epoch 100, and Chronos against the
-# next-hour anchor. Kept in their own file so tests.csv stays as it was.
+# runs of 4 Dec (next-hour anchor, train-days anchor, no early stop before
+# epoch 100), in their own files so tests.csv stays as it was
 extra = [("fixed_next", "fixed"), ("fixed_train", "fixed"), ("fixed_long", "fixed"),
          ("chronos_c2_future_fixed", "fixed_next"), ("chronos_c2_week", "fixed_next"),
          ("chronos_c2_future_fixed", "fixed"), ("chronos_c2_week", "fixed")]

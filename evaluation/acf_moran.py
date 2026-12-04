@@ -1,12 +1,10 @@
 # acf_moran.py
-# Two short analyses with methods from the course.
-#
-# 1. ACF (as in Assignment 1): the autocorrelation function of every sensor,
+# 1. ACF: the autocorrelation function of every sensor,
 #    up to two weeks, averaged over the sensors. The main cycle is the
 #    highest peak after the first hour. We also print the ACF at one day
 #    (288 steps) and one week (2016 steps).
 #
-# 2. Moran's I (as in Assignment 2): spatial autocorrelation of the deviation
+# 2. Moran's I: spatial autocorrelation of the deviation
 #    score per sensor over the sensor graph, with the adjacency matrix of the
 #    dataset (the one the model uses) as spatial weights, row-standardised.
 #    The p-value comes from 999 random permutations of the sensors.
@@ -42,11 +40,11 @@ used = 0
 for n in range(x.shape[1]):
     s = x[:, n]
     s = s - np.nanmean(s)
-    s = np.nan_to_num(s)            # missing values count as the mean
+    s = np.nan_to_num(s)  # missing values count as the mean
     var = np.sum(s * s)
     if var == 0:
         continue
-    # ACF with the FFT (the same as the sum over all pairs, just faster)
+    # ACF with the FFT (same as the sum over all pairs)
     L = len(s)
     f = np.fft.rfft(s, 2 * L)
     full = np.fft.irfft(f * np.conj(f))[:MAX_LAG + 1]
@@ -67,7 +65,7 @@ np.save(os.path.join(out, "acf.npy"), acf)
 
 # 2. Moran's I
 W = (adj > 0).astype(float)
-W = np.maximum(W, W.T)             # undirected
+W = np.maximum(W, W.T)  # undirected
 np.fill_diagonal(W, 0)
 row = W.sum(axis=1, keepdims=True)
 W = W / np.where(row > 0, row, 1)  # row-standardised
@@ -95,7 +93,7 @@ lines.append("")
 lines.append(f"Moran's I of the deviation score per sensor ({W.shape[0]} sensors, "
              f"{int((W > 0).sum())} directed neighbour pairs, expected value under no pattern "
              f"{-1 / (W.shape[0] - 1):.4f})")
-I, p, e = moran_with_p(bins["D_sensor"][keep])
+I, p, _ = moran_with_p(bins["D_sensor"][keep])
 lines.append(f"  all test windows: I = {I:.3f}, permutation p = {p:.3f}")
 lines.append(f"  sensors left out (no score): {int((~keep).sum())}")
 lines.append(f"  mean deviation per sensor: min {bins['D_sensor'][keep].min():.3f}, max {bins['D_sensor'][keep].max():.3f}")

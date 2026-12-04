@@ -9,7 +9,7 @@
 # Trains one configuration with three seeds at the same time on one GPU
 # (the models are small, so one GPU has room for three runs).
 # Usage: sbatch train_config.slurm DATASET CONFIG
-#   CONFIG = fixed | last | roll3 | expand | tod | backbone | repro
+#   CONFIG = fixed | last | roll3 | expand | tod | backbone | repro | fixed_next | fixed_train | fixed_long
 #   repro = the authors' own window files and their seed lines (step 1)
 #   fixed_next  = fixed anchor of the forecast hour (make_anchors.py --next_hour)
 #   fixed_train = fixed anchor over the training days only
@@ -25,7 +25,7 @@ for S in $SEEDS; do
   if [ -f $RUN/done.txt ]; then echo "$RUN already done"; continue; fi
   EXTRA="--keep_seed --seed $S --resume"
   if [ "$CFG" = "repro" ]; then
-    EXTRA="--resume"                                    # authors' data and seed lines
+    EXTRA="--resume"  # authors' data and seed lines
   elif [ "$CFG" = "fixed_long" ]; then
     EXTRA="$EXTRA --min_epochs 100 --data_dir ../data_g27/${DS}_fixed"
   elif [ "$CFG" = "backbone" ]; then
@@ -36,7 +36,7 @@ for S in $SEEDS; do
   mkdir -p $RUN
   echo "start $RUN with $EXTRA"
   $PY train_STSSDL.py --dataset $DS --save_dir $RUN $EXTRA > $RUN/stdout.txt 2>&1 &
-  sleep 60   # do not load the data files of three runs at the same moment
+  sleep 60  # do not load the data files of three runs at the same moment
 done
 wait
 for S in $SEEDS; do tail -n 6 ~/uc_ssdl/runs/${DS}_${CFG}_s${S}/stdout.txt; done

@@ -1,6 +1,6 @@
 # deviation_bins.py
-# The model-free deviation score D(t) of every test window (Equation 2 of the
-# proposal) and the low / medium / high bins, cut within each hour of the day.
+# The model-free deviation score D(t) of every test window and the
+# low / medium / high bins, cut within each hour of the day.
 #
 #   D(t) = mean over (step, sensor) of |X - R| / mu_n
 #   R    = median of the valid values of the same weekly slot over the training days
@@ -18,7 +18,7 @@ import os
 import numpy as np
 
 dataset = sys.argv[1]
-fixed_dir = sys.argv[2]          # our "fixed" window files (they hold t and the fixed anchor)
+fixed_dir = sys.argv[2]  # our "fixed" window files (they hold t and the fixed anchor)
 out_file = sys.argv[3]
 
 STEPS_PER_DAY = 288
@@ -27,11 +27,11 @@ T = 12
 
 if dataset == "PEMS08":
     values = np.load("PEMS08/PEMS08.npz")["data"][..., 0].astype(float)
-    first_weekday = 4       # 1 July 2016 was a Friday
+    first_weekday = 4  # 1 July 2016 was a Friday
 else:
     import pandas as pd
     values = pd.read_hdf("METRLA/metr-la.h5", "df").values.astype(float)
-    first_weekday = 3       # 1 March 2012 was a Thursday
+    first_weekday = 3  # 1 March 2012 was a Thursday
 num_steps, num_sensors = values.shape
 x_nan = np.where(values == 0, np.nan, values)
 

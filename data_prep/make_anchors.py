@@ -7,7 +7,7 @@
 #   1 = time of day as a fraction of the day (0 ... 287/288)
 #   2 = the anchor
 #
-# Anchors (see Section 2 of our proposal):
+# Anchors:
 #   fixed   mean of the same weekly slot over the first 49 days (PEMS08) or
 #           95 days (METRLA), exactly like the released code
 #   last    the same slot one week earlier (k = 1)
@@ -57,12 +57,12 @@ def load_raw(dataset, root):
     if dataset == "PEMS08":
         values = np.load(os.path.join(root, "PEMS08", "PEMS08.npz"))["data"][..., 0]
         times = pd.date_range("2016-07-01 00:00:00", "2016-08-31 23:55:00", freq="5min")
-        fixed_end = pd.Timestamp("2016-08-18 23:55:00")   # day 49, as in the released code
+        fixed_end = pd.Timestamp("2016-08-18 23:55:00")  # day 49, as in the released code
     else:
         df = pd.read_hdf(os.path.join(root, "METRLA", "metr-la.h5"), "df")
         values = df.values
         times = pd.DatetimeIndex(df.index)
-        fixed_end = pd.Timestamp("2012-06-03 23:55:00")   # day 95, as in the released code
+        fixed_end = pd.Timestamp("2012-06-03 23:55:00")  # day 95, as in the released code
     values = values.astype(np.float64)
     assert len(times) == values.shape[0]
     return values, times, fixed_end
@@ -95,12 +95,12 @@ def tod_anchor(values_nan, time_of_day):
 
 
 def past_weeks_anchor(values_nan, k):
-    # Equation 1 of the proposal: mean of the same slot over the last k weeks
+    # mean of the same slot over the last k weeks
     # (k = None means all past weeks). NaN where there is no valid past week.
     num_steps = values_nan.shape[0]
     out = np.full(values_nan.shape, np.nan)
     for t in range(STEPS_PER_WEEK, num_steps):
-        weeks = np.arange(t - STEPS_PER_WEEK, -1, -STEPS_PER_WEEK)   # newest first
+        weeks = np.arange(t - STEPS_PER_WEEK, -1, -STEPS_PER_WEEK)  # newest first
         if k is not None:
             weeks = weeks[:k]
         with np.errstate(invalid="ignore"):

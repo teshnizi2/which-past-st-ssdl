@@ -19,7 +19,7 @@ W = 2016
 
 ok = True
 for split in ["train", "val", "test"]:
-    a = np.load(os.path.join(dataset, split + "his.npz"))            # authors
+    a = np.load(os.path.join(dataset, split + "his.npz"))  # authors
     b = np.load(os.path.join(root, dataset + "_fixed_full", split + "his.npz"))
     xa, xb = a["x"].astype(np.float64), b["x"]
     same_shape = xa.shape == xb.shape
@@ -34,7 +34,7 @@ x = last["x"][:, -1, :, :].copy()
 value_at = {}
 for name in ["train", "val", "test"]:
     f = np.load(os.path.join(root, dataset + "_last", name + "his.npz"))
-    v = f["x"][:, -1, :, 0].copy()             # value at the last input step (load once)
+    v = f["x"][:, -1, :, 0].copy()  # value at the last input step
     for i, tt in enumerate(f["t"]):
         value_at[tt] = v[i]
 checked, bad = 0, 0
