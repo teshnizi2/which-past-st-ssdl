@@ -1,0 +1,104 @@
+--- /Users/teshnizi/Projects/leiden-uc/experiments/upstream_a98331d/STSSDL.py	2026-11-10 20:33:57
++++ model_STSSDL/STSSDL.py	2026-11-10 20:36:19
+@@ -122,7 +122,7 @@
+ class STSSDL(nn.Module):
+     def __init__(self, num_nodes=207, input_dim=1, output_dim=1, horizon=12, rnn_units=128, rnn_layers=1, cheb_k=3,
+                  ycov_dim=1, prototype_num=20, prototype_dim=64, tod_embed_dim=10, adj_mx=None, cl_decay_steps=2000,
+-                 TDAY=288, use_curriculum_learning=True, use_STE=False, device="cpu",adaptive_embedding_dim=48,node_embedding_dim=20,input_embedding_dim=128):
++                 TDAY=288, use_curriculum_learning=True, use_STE=False, device="cpu",adaptive_embedding_dim=48,node_embedding_dim=20,input_embedding_dim=128, no_ssdl=False):
+         super(STSSDL, self).__init__()
+         self.num_nodes = num_nodes
+         self.input_dim = input_dim
+@@ -141,11 +141,15 @@
+         self.adaptive_embedding_dim=adaptive_embedding_dim
+         self.node_embedding_dim = node_embedding_dim
+         self.input_embedding_dim=input_embedding_dim
++        # Group 27: no_ssdl=True is the GCRU backbone without deviation learning
++        # (no anchor encoder, no prototypes, the decoder only gets the encoder state)
++        self.no_ssdl = no_ssdl
+         self.total_embedding_dim=  self.tod_embed_dim+self.adaptive_embedding_dim+self.node_embedding_dim
+         # prototypes
+         self.prototype_num = prototype_num
+         self.prototype_dim = prototype_dim
+-        self.prototypes = self.construct_prototypes()
++        if not no_ssdl:
++            self.prototypes = self.construct_prototypes()
+         
+         # projection & spatio-temporal embedding
+         if self.use_STE:
+@@ -167,7 +171,10 @@
+             self.encoder = ADCRNN_Encoder(self.num_nodes, self.input_dim, self.rnn_units, self.cheb_k, self.rnn_layers, len(self.adj_mx))
+         
+         # decoder
+-        self.decoder_dim = self.rnn_units + self.prototype_dim
++        if self.no_ssdl:
++            self.decoder_dim = self.rnn_units
++        else:
++            self.decoder_dim = self.rnn_units + self.prototype_dim
+         if self.use_STE:
+             self.decoder = ADCRNN_Decoder(self.num_nodes, input_embedding_dim + self.total_embedding_dim-self.adaptive_embedding_dim, self.decoder_dim, self.cheb_k, self.rnn_layers, 1)
+         else:
+@@ -177,7 +184,10 @@
+         self.proj = nn.Sequential(nn.Linear(self.decoder_dim, self.output_dim, bias=True))
+         
+         # graph
+-        self.hypernet = nn.Sequential(nn.Linear(self.decoder_dim*2, self.tod_embed_dim, bias=True))
++        if self.no_ssdl:
++            self.hypernet = nn.Sequential(nn.Linear(self.rnn_units, self.tod_embed_dim, bias=True))
++        else:
++            self.hypernet = nn.Sequential(nn.Linear(self.decoder_dim*2, self.tod_embed_dim, bias=True))
+         
+         self.act_dict = {'relu': nn.ReLU(), 'lrelu': nn.LeakyReLU(), 'sigmoid': nn.Sigmoid()}
+         self.act_fn = 'sigmoid'  # 'relu' 'lrelu' 'sigmoid'
+@@ -235,6 +245,8 @@
+         init_state = self.encoder.init_hidden(x.shape[0])
+         h_en, state_en = self.encoder(x, init_state, supports_en) # B, T, N, hidden
+         h_t = h_en[:, -1, :, :] # B, N, hidden (last state)    
++        if self.no_ssdl:
++            return self.decode_only(h_t, x, y_cov, labels, batches_seen)
+         v_t, q_t, p_t, n_t, mask = self.query_prototypes(h_t)
+         if self.use_STE:
+             if self.input_embedding_dim>0:
+@@ -306,6 +318,42 @@
+         output = torch.stack(out, dim=1)
+         
+         return output, query, pos, neg, mask, latent_dis, prototype_dis
++
++    def decode_only(self, h_t, x, y_cov, labels, batches_seen):
++        # Group 27: the same decoder loop as in forward, but the decoder state and
++        # the adaptive graph come from the encoder state h_t only
++        node_embeddings = self.hypernet(h_t) # B, N, e
++        support = F.softmax(F.relu(torch.einsum('bnc,bmc->bnm', node_embeddings, node_embeddings)), dim=-1)
++        supports_de = [support]
++        ht_list = [h_t]*self.rnn_layers
++        go = torch.zeros((x.shape[0], self.num_nodes, self.output_dim), device=x.device)
++        out = []
++        for t in range(self.horizon):
++            if self.use_STE:
++                if self.input_embedding_dim>0:
++                    go = self.input_proj(go)
++                features = [go]
++                tod = y_cov[:, t, ...].squeeze()
++                if self.tod_embed_dim>0:
++                    time_emb = self.time_embedding[(tod * self.TDAY).type(torch.LongTensor)]
++                    if len(time_emb.shape)==2:
++                        time_emb = time_emb.unsqueeze(0)
++                    features.append(time_emb)
++                if self.node_embedding_dim>0:
++                    node_emb = self.node_embedding.unsqueeze(0).expand(x.shape[0], -1, -1)
++                    features.append(node_emb)
++                go = torch.cat(features, dim=-1)
++                h_de, ht_list = self.decoder(go, ht_list, supports_de)
++            else:
++                h_de, ht_list = self.decoder(torch.cat([go, y_cov[:, t, ...]], dim=-1), ht_list, supports_de)
++            go = self.proj(h_de)
++            out.append(go)
++            if self.training and self.use_curriculum_learning:
++                c = np.random.uniform(0, 1)
++                if c < self.compute_sampling_threshold(batches_seen):
++                    go = labels[:, t, ...]
++        output = torch.stack(out, dim=1)
++        return output, None, None, None, None, None, None
+ 
+ def print_params(model):
+     # print trainable params

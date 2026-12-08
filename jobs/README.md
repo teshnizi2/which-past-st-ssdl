@@ -1,3 +1,3 @@
 # jobs
 
-Slurm job scripts for the ALICE cluster. Every job asks for 16 GB of memory and four cores.
+Slurm job scripts for the ALICE cluster. Each script sets its own memory, cores and time.

@@ -1,0 +1,15 @@
+ACF averaged over 170 sensors, lags up to 4032 steps (14 days)
+ACF at 1 day (288 steps): 0.822
+ACF at 1 week (2016 steps): 0.798
+ACF at 2 weeks (4032 steps): 0.686
+five highest peaks after the first hour (lag in steps, days, ACF):
+    288   1.00 d  0.822
+   2016   7.00 d  0.798
+   1728   6.00 d  0.745
+    576   2.00 d  0.732
+   2304   8.00 d  0.704
+
+Moran's I of the deviation score per sensor (170 sensors, 548 directed neighbour pairs, expected value under no pattern -0.0059)
+  all test windows: I = 0.054, permutation p = 0.092
+  sensors left out (no score): 0
+  mean deviation per sensor: min 0.000, max 1.775
