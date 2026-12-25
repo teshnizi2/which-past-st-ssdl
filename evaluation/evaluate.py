@@ -175,3 +175,9 @@ rq1 = [("backbone", "fixed"), ("backbone_long", "fixed_long")]
 bin_gaps(rq1, SENSOR_SETS["all"], "bin_gaps.csv")
 bin_gaps(rq1, SENSOR_SETS["no_copies"], "bin_gaps_no_copies.csv")
 print("wrote", os.path.join(out, "metrics.csv"))
+
+# control for RQ1: the backbone that gets the anchor as an input, in its own files
+control = [("backbone_anchor_long", "fixed_long"), ("backbone_anchor_long", "backbone_long")]
+if "backbone_anchor_long" in all_runs:
+    paired_tests(control, SENSOR_SETS["all"], "tests_control.csv")
+    paired_tests(control, SENSOR_SETS["no_copies"], "tests_control_no_copies.csv")
