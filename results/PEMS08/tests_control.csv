@@ -1,0 +1,9 @@
+model_a,model_b,group,n_windows,mae_diff_a_minus_b,ci_low,ci_high,share_a_wins,p_wilcoxon,p_holm
+backbone_anchor_long,fixed_long,all,298,0.7052,0.6253,0.7849,0.05705,2.278e-44,1.822e-43
+backbone_anchor_long,fixed_long,low,112,0.5446,0.4866,0.614,0.05357,4.513e-17,3.159e-16
+backbone_anchor_long,fixed_long,medium,89,0.8052,0.7184,0.8777,0.02247,1.28e-15,7.682e-15
+backbone_anchor_long,fixed_long,high,97,0.7657,0.6413,0.8698,0.09278,5.559e-15,2.78e-14
+backbone_anchor_long,backbone_long,all,298,0.03225,-0.05427,0.1139,0.4027,0.001831,0.005493
+backbone_anchor_long,backbone_long,low,112,0.07094,-0.0687,0.2032,0.3571,0.0005053,0.002021
+backbone_anchor_long,backbone_long,medium,89,-0.02916,-0.1115,0.06187,0.4607,0.7265,0.7265
+backbone_anchor_long,backbone_long,high,97,0.05496,-0.1127,0.1498,0.4021,0.1368,0.2736

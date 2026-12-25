@@ -1,0 +1,68 @@
+copied sensors: 34, share of valid test targets: 0.201
+fixed_long                 all 14.09  without copies 16.59  copied only 4.12
+expand_long                all 14.13  without copies 16.46  copied only 4.81
+roll3_long                 all 14.19  without copies 16.46  copied only 5.15
+last_long                  all 14.30  without copies 16.52  copied only 5.46
+tod_long                   all 14.51  without copies 16.66  copied only 5.95
+backbone_long              all 14.76  without copies 16.82  copied only 6.55
+backbone_anchor_long       all 14.79  without copies 17.09  copied only 5.64
+fixed_next_long            all 14.13  without copies 16.66  copied only 4.07
+chronos_c2_future_fixed    all 13.46  without copies 15.78  copied only 4.21
+anchor_fixed               all 21.25  without copies 23.68  copied only 11.55
+
+share of the copied sensors' readings equal to one week earlier, by day of the record
+day 8: 0.800
+day 9: 0.800
+day 10: 0.805
+day 11: 0.802
+day 12: 0.802
+day 13: 0.804
+day 14: 0.801
+day 15: 0.801
+day 16: 0.809
+day 17: 0.838
+day 18: 0.827
+day 19: 0.817
+day 20: 0.816
+day 21: 0.816
+day 22: 0.828
+day 23: 0.826
+day 24: 0.828
+day 25: 0.877
+day 26: 0.879
+day 27: 0.851
+day 28: 0.853
+day 29: 0.868
+day 30: 0.874
+day 31: 0.880
+day 32: 0.877
+day 33: 0.875
+day 34: 0.850
+day 35: 0.846
+day 36: 0.859
+day 37: 0.873
+day 38: 0.878
+day 39: 0.900
+day 40: 0.903
+day 41: 0.878
+day 42: 0.899
+day 43: 0.901
+day 44: 0.932
+day 45: 0.945
+day 46: 0.967
+day 47: 0.971
+day 48: 0.971
+day 49: 0.971
+day 50: 1.000
+day 51: 1.000
+day 52: 1.000
+day 53: 1.000
+day 54: 1.000
+day 55: 1.000
+day 56: 1.000
+day 57: 1.000
+day 58: 1.000
+day 59: 1.000
+day 60: 1.000
+day 61: 1.000
+day 62: 1.000

@@ -133,4 +133,51 @@ extra = [("fixed_next", "fixed"), ("fixed_train", "fixed"), ("fixed_long", "fixe
          ("chronos_c2_future_fixed", "fixed"), ("chronos_c2_week", "fixed")]
 paired_tests(extra, SENSOR_SETS["all"], "tests_extra.csv")
 paired_tests(extra, SENSOR_SETS["no_copies"], "tests_extra_no_copies.csv")
+# runs with no early stop before epoch 100 ("_long"), compared with fixed_long
+long = [(c + "_long", "fixed_long") for c in ["backbone", "last", "roll3", "expand", "tod", "fixed_next", "fixed_train"]]
+long += [(c, "fixed_long") for c in all_runs if c.startswith("chronos")]
+long += [("chronos_c2_future_fixed", "fixed_next_long"), ("chronos_c2_week", "fixed_next_long")]
+paired_tests(long, SENSOR_SETS["all"], "tests_long.csv")
+paired_tests(long, SENSOR_SETS["no_copies"], "tests_long_no_copies.csv")
+# RQ1: is the gain different between deviation bins? Gain = backbone MAE minus
+# ST-SSDL MAE; the interval of (gain in one bin - gain in another) comes from
+# the same block bootstrap over test days.
+def bin_gaps(pairs, sens, filename):
+    lines = []
+    for a, b in pairs:
+        if a not in all_runs or b not in all_runs:
+            continue
+        ea, eb = [np.mean([window_mae(p[..., sens], y[..., sens]) for p, y in all_runs[c]], axis=0) for c in (a, b)]
+        gain = ea - eb
+        keep = np.isfinite(gain)
+        days = np.unique(day[keep])
+        # sum and number of the gains of every day and bin
+        total = np.zeros((len(days), 3))
+        count = np.zeros((len(days), 3))
+        for k in range(3):
+            idx = groups[BIN_NAMES[k]]
+            idx = idx[keep[idx]]
+            np.add.at(total[:, k], np.searchsorted(days, day[idx]), gain[idx])
+            np.add.at(count[:, k], np.searchsorted(days, day[idx]), 1)
+        pick = rng.integers(0, len(days), (2000, len(days)))
+        boot = total[pick].sum(axis=1) / count[pick].sum(axis=1)  # 2000 x 3
+        mean = total.sum(axis=0) / count.sum(axis=0)
+        for x, y in [(1, 0), (2, 0), (2, 1)]:
+            lo, hi = np.nanpercentile(boot[:, x] - boot[:, y], [2.5, 97.5])
+            lines.append(f"{a},{b},{BIN_NAMES[x]},{BIN_NAMES[y]},{mean[x] - mean[y]:.4g},{lo:.4g},{hi:.4g}\n")
+    with open(os.path.join(out, filename), "w") as f:
+        f.write("model_a,model_b,bin_x,bin_y,gain_x_minus_gain_y,ci_low,ci_high\n")
+        f.writelines(lines)
+    print("wrote", os.path.join(out, filename), len(lines), "rows")
+
+
+rq1 = [("backbone", "fixed"), ("backbone_long", "fixed_long")]
+bin_gaps(rq1, SENSOR_SETS["all"], "bin_gaps.csv")
+bin_gaps(rq1, SENSOR_SETS["no_copies"], "bin_gaps_no_copies.csv")
 print("wrote", os.path.join(out, "metrics.csv"))
+
+# control for RQ1: the backbone that gets the anchor as an input, in its own files
+control = [("backbone_anchor_long", "fixed_long"), ("backbone_anchor_long", "backbone_long")]
+if "backbone_anchor_long" in all_runs:
+    paired_tests(control, SENSOR_SETS["all"], "tests_control.csv")
+    paired_tests(control, SENSOR_SETS["no_copies"], "tests_control_no_copies.csv")

@@ -4,7 +4,7 @@
 #SBATCH --time=02:00:00
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=24G
-#SBATCH --output=/home/s5014158/uc_ssdl/logs/%x_%j.out
+#SBATCH --output=%x_%j.out
 # Deviation bins, baselines, ACF / Moran's I and the result tables for one dataset.
 # Usage: sbatch eval.slurm PEMS08   (add "tables" as second argument to only redo the tables)
 set -e

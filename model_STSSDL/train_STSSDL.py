@@ -50,7 +50,7 @@ def get_model():
     model = STSSDL(num_nodes=args.num_nodes, input_dim=args.input_dim, output_dim=args.output_dim, horizon=args.horizon, 
                  rnn_units=args.rnn_units, rnn_layers=args.rnn_layers, cheb_k = args.cheb_k, prototype_num=args.prototype_num, 
                  prototype_dim=args.prototype_dim, tod_embed_dim=args.tod_embed_dim, adj_mx = adjs, cl_decay_steps=args.cl_decay_steps, 
-                 use_curriculum_learning=args.use_curriculum_learning, use_STE=args.use_STE, adaptive_embedding_dim=args.adaptive_embedding_dim,node_embedding_dim=args.node_embedding_dim,input_embedding_dim=args.input_embedding_dim,device=device, no_ssdl=args.no_ssdl).to(device)
+                 use_curriculum_learning=args.use_curriculum_learning, use_STE=args.use_STE, adaptive_embedding_dim=args.adaptive_embedding_dim,node_embedding_dim=args.node_embedding_dim,input_embedding_dim=args.input_embedding_dim,device=device, no_ssdl=args.no_ssdl, anchor_input=args.anchor_input).to(device)
     return model
 
 def prepare_x_y(x, y):
@@ -268,6 +268,7 @@ parser.add_argument("--input_embedding_dim", type=int,default=128, help="use spa
 parser.add_argument('--data_dir', type=str, default='', help='folder with trainhis/valhis/testhis.npz (default ../DATASET)')
 parser.add_argument('--save_dir', type=str, default='', help='folder for this run (default ../save/DATASET_STSSDL_time)')
 parser.add_argument('--no_ssdl', action='store_true', help='GCRU backbone without deviation learning')
+parser.add_argument('--anchor_input', action='store_true', help='with --no_ssdl: give the backbone the anchor as a second input')
 parser.add_argument('--resume', action='store_true', help='continue from checkpoint.pt in save_dir')
 parser.add_argument('--keep_seed', action='store_true', help='use --seed instead of the seed hard coded per dataset')
 parser.add_argument('--min_epochs', type=int, default=0, help='no early stop before this epoch (0 = the authors\' rule)')

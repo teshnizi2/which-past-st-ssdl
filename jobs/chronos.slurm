@@ -5,7 +5,7 @@
 #SBATCH --time=12:00:00
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
-#SBATCH --output=/home/s5014158/uc_ssdl/logs/%x_%j.out
+#SBATCH --output=%x_%j.out
 # Zero-shot Chronos on the test windows of one dataset. The weights were downloaded
 # on the login node before, so the job runs offline.
 # Usage: sbatch chronos.slurm "bolt_day bolt_week c2_week c2_past_fixed ..." [METRLA]

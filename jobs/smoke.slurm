@@ -5,7 +5,7 @@
 #SBATCH --time=00:30:00
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
-#SBATCH --output=/home/s5014158/uc_ssdl/logs/%x_%j.out
+#SBATCH --output=%x_%j.out
 # Two epochs of ST-SSDL (roll3 anchor) and of the backbone on PEMS08, then a resume
 # test, then one epoch on METRLA: checks that the code runs, and the time per epoch.
 cd ~/uc_ssdl/ST-SSDL/model_g27
