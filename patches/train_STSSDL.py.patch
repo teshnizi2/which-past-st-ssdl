@@ -1,4 +1,4 @@
---- /Users/teshnizi/Projects/leiden-uc/experiments/upstream_a98331d/train_STSSDL.py	2026-11-10 20:33:57
+--- upstream_a98331d/train_STSSDL.py	2026-11-10 20:33:57
 +++ model_STSSDL/train_STSSDL.py	2026-12-02 16:29:38
 @@ -50,7 +50,7 @@
      model = STSSDL(num_nodes=args.num_nodes, input_dim=args.input_dim, output_dim=args.output_dim, horizon=args.horizon, 

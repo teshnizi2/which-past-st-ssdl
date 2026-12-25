@@ -1,0 +1,7 @@
+model_a,model_b,bin_x,bin_y,gain_x_minus_gain_y,ci_low,ci_high
+backbone,fixed,medium,low,0.4242,0.2736,0.5603
+backbone,fixed,high,low,0.26,0.07742,0.4534
+backbone,fixed,high,medium,-0.1642,-0.3066,0.005814
+backbone_long,fixed_long,medium,low,0.4603,0.238,0.6586
+backbone_long,fixed_long,high,low,0.3517,0.1,0.602
+backbone_long,fixed_long,high,medium,-0.1086,-0.2145,0.02199

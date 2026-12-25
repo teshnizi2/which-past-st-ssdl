@@ -4,7 +4,7 @@
 #SBATCH --time=03:00:00
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=32G
-#SBATCH --output=/home/s5014158/uc_ssdl/logs/%x_%j.out
+#SBATCH --output=%x_%j.out
 # Builds the authors' window files and our five anchor variants, then runs the tests.
 # Usage: sbatch prep_data.slurm PEMS08   (or METRLA)
 set -e
