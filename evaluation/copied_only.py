@@ -23,6 +23,7 @@ print(f"copied sensors: {copied.sum()}, share of valid test targets: {n_copied /
 rows = {(r["config"], r["sensors"]): float(r["MAE"]) for r in csv.DictReader(open(sys.argv[2]))
         if r["group"] == "all" and r["horizon"] == "avg"}
 for config in ["fixed_long", "expand_long", "roll3_long", "last_long", "tod_long", "backbone_long",
+               "backbone_anchor_long",
                "fixed_next_long", "chronos_c2_future_fixed", "anchor_fixed"]:
     a, b = rows[config, "all"], rows[config, "no_copies"]
     print(f"{config:26s} all {a:.2f}  without copies {b:.2f}  copied only {(a * (n_copied + n_rest) - b * n_rest) / n_copied:.2f}")
