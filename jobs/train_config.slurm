@@ -10,6 +10,7 @@
 # (the models are small, so one GPU has room for three runs).
 # Usage: sbatch train_config.slurm DATASET CONFIG
 #   CONFIG = fixed | last | roll3 | expand | tod | backbone | repro | fixed_next | fixed_train | fixed_long
+#   backbone_anchor = backbone with the fixed anchor as a second input (no deviation learning)
 #   repro = the authors' own window files and their seed lines (step 1)
 #   fixed_next  = fixed anchor of the forecast hour (make_anchors.py --next_hour)
 #   fixed_train = fixed anchor over the training days only
@@ -32,6 +33,8 @@ for S in $SEEDS; do
   fi
   if [ "$CFG" = "repro" ]; then
     EXTRA="--resume"  # authors' data and seed lines
+  elif [ "$BASE" = "backbone_anchor" ]; then
+    EXTRA="$EXTRA --no_ssdl --anchor_input --data_dir ../data_g27/${DS}_fixed"
   elif [ "$BASE" = "backbone" ]; then
     EXTRA="$EXTRA --no_ssdl --data_dir ../data_g27/${DS}_fixed"
   else

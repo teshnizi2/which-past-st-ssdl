@@ -122,7 +122,7 @@ class ADCRNN_Decoder(nn.Module):
 class STSSDL(nn.Module):
     def __init__(self, num_nodes=207, input_dim=1, output_dim=1, horizon=12, rnn_units=128, rnn_layers=1, cheb_k=3,
                  ycov_dim=1, prototype_num=20, prototype_dim=64, tod_embed_dim=10, adj_mx=None, cl_decay_steps=2000,
-                 TDAY=288, use_curriculum_learning=True, use_STE=False, device="cpu",adaptive_embedding_dim=48,node_embedding_dim=20,input_embedding_dim=128, no_ssdl=False):
+                 TDAY=288, use_curriculum_learning=True, use_STE=False, device="cpu",adaptive_embedding_dim=48,node_embedding_dim=20,input_embedding_dim=128, no_ssdl=False, anchor_input=False):
         super(STSSDL, self).__init__()
         self.num_nodes = num_nodes
         self.input_dim = input_dim
@@ -144,6 +144,9 @@ class STSSDL(nn.Module):
         # Group 27: no_ssdl=True is the GCRU backbone without deviation learning
         # (no anchor encoder, no prototypes, the decoder only gets the encoder state)
         self.no_ssdl = no_ssdl
+        # Group 27: anchor_input=True feeds the anchor to the backbone as a second input channel
+        assert no_ssdl or not anchor_input
+        self.anchor_input = anchor_input
         self.total_embedding_dim=  self.tod_embed_dim+self.adaptive_embedding_dim+self.node_embedding_dim
         # prototypes
         self.prototype_num = prototype_num
@@ -166,7 +169,7 @@ class STSSDL(nn.Module):
         # encoder
         self.adj_mx = adj_mx
         if self.use_STE:
-            self.encoder = ADCRNN_Encoder(self.num_nodes,  input_embedding_dim + self.total_embedding_dim, self.rnn_units, self.cheb_k, self.rnn_layers, len(self.adj_mx))
+            self.encoder = ADCRNN_Encoder(self.num_nodes,  input_embedding_dim + self.total_embedding_dim + int(anchor_input), self.rnn_units, self.cheb_k, self.rnn_layers, len(self.adj_mx))
         else:
             self.encoder = ADCRNN_Encoder(self.num_nodes, self.input_dim, self.rnn_units, self.cheb_k, self.rnn_layers, len(self.adj_mx))
         
@@ -241,6 +244,8 @@ class STSSDL(nn.Module):
                 node_emb = self.node_embedding.unsqueeze(0).unsqueeze(1).expand(x.shape[0], self.horizon, -1, -1)  # [B,T,N,d]
                 features.append(node_emb)
             x = torch.cat(features, dim=-1) # [B, T, N, D+d+80]
+        if self.anchor_input:
+            x = torch.cat([x, x_his], dim=-1)  # Group 27: scaled anchor of the same time steps
         supports_en = self.adj_mx
         init_state = self.encoder.init_hidden(x.shape[0])
         h_en, state_en = self.encoder(x, init_state, supports_en) # B, T, N, hidden

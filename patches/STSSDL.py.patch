@@ -1,21 +1,24 @@
---- upstream_a98331d/STSSDL.py	2026-11-10 20:33:57
-+++ model_STSSDL/STSSDL.py	2026-11-10 20:36:19
+--- upstream_a98331d/STSSDL.py
++++ model_STSSDL/STSSDL.py
 @@ -122,7 +122,7 @@
  class STSSDL(nn.Module):
      def __init__(self, num_nodes=207, input_dim=1, output_dim=1, horizon=12, rnn_units=128, rnn_layers=1, cheb_k=3,
                   ycov_dim=1, prototype_num=20, prototype_dim=64, tod_embed_dim=10, adj_mx=None, cl_decay_steps=2000,
 -                 TDAY=288, use_curriculum_learning=True, use_STE=False, device="cpu",adaptive_embedding_dim=48,node_embedding_dim=20,input_embedding_dim=128):
-+                 TDAY=288, use_curriculum_learning=True, use_STE=False, device="cpu",adaptive_embedding_dim=48,node_embedding_dim=20,input_embedding_dim=128, no_ssdl=False):
++                 TDAY=288, use_curriculum_learning=True, use_STE=False, device="cpu",adaptive_embedding_dim=48,node_embedding_dim=20,input_embedding_dim=128, no_ssdl=False, anchor_input=False):
          super(STSSDL, self).__init__()
          self.num_nodes = num_nodes
          self.input_dim = input_dim
-@@ -141,11 +141,15 @@
+@@ -141,11 +141,18 @@
          self.adaptive_embedding_dim=adaptive_embedding_dim
          self.node_embedding_dim = node_embedding_dim
          self.input_embedding_dim=input_embedding_dim
 +        # Group 27: no_ssdl=True is the GCRU backbone without deviation learning
 +        # (no anchor encoder, no prototypes, the decoder only gets the encoder state)
 +        self.no_ssdl = no_ssdl
++        # Group 27: anchor_input=True feeds the anchor to the backbone as a second input channel
++        assert no_ssdl or not anchor_input
++        self.anchor_input = anchor_input
          self.total_embedding_dim=  self.tod_embed_dim+self.adaptive_embedding_dim+self.node_embedding_dim
          # prototypes
          self.prototype_num = prototype_num
@@ -26,7 +29,13 @@
          
          # projection & spatio-temporal embedding
          if self.use_STE:
-@@ -167,7 +171,10 @@
+@@ -162,12 +169,15 @@
+         # encoder
+         self.adj_mx = adj_mx
+         if self.use_STE:
+-            self.encoder = ADCRNN_Encoder(self.num_nodes,  input_embedding_dim + self.total_embedding_dim, self.rnn_units, self.cheb_k, self.rnn_layers, len(self.adj_mx))
++            self.encoder = ADCRNN_Encoder(self.num_nodes,  input_embedding_dim + self.total_embedding_dim + int(anchor_input), self.rnn_units, self.cheb_k, self.rnn_layers, len(self.adj_mx))
+         else:
              self.encoder = ADCRNN_Encoder(self.num_nodes, self.input_dim, self.rnn_units, self.cheb_k, self.rnn_layers, len(self.adj_mx))
          
          # decoder
@@ -38,7 +47,7 @@
          if self.use_STE:
              self.decoder = ADCRNN_Decoder(self.num_nodes, input_embedding_dim + self.total_embedding_dim-self.adaptive_embedding_dim, self.decoder_dim, self.cheb_k, self.rnn_layers, 1)
          else:
-@@ -177,7 +184,10 @@
+@@ -177,7 +187,10 @@
          self.proj = nn.Sequential(nn.Linear(self.decoder_dim, self.output_dim, bias=True))
          
          # graph
@@ -50,7 +59,13 @@
          
          self.act_dict = {'relu': nn.ReLU(), 'lrelu': nn.LeakyReLU(), 'sigmoid': nn.Sigmoid()}
          self.act_fn = 'sigmoid'  # 'relu' 'lrelu' 'sigmoid'
-@@ -235,6 +245,8 @@
+@@ -231,10 +244,14 @@
+                 node_emb = self.node_embedding.unsqueeze(0).unsqueeze(1).expand(x.shape[0], self.horizon, -1, -1)  # [B,T,N,d]
+                 features.append(node_emb)
+             x = torch.cat(features, dim=-1) # [B, T, N, D+d+80]
++        if self.anchor_input:
++            x = torch.cat([x, x_his], dim=-1)  # Group 27: scaled anchor of the same time steps
+         supports_en = self.adj_mx
          init_state = self.encoder.init_hidden(x.shape[0])
          h_en, state_en = self.encoder(x, init_state, supports_en) # B, T, N, hidden
          h_t = h_en[:, -1, :, :] # B, N, hidden (last state)    
@@ -59,11 +74,10 @@
          v_t, q_t, p_t, n_t, mask = self.query_prototypes(h_t)
          if self.use_STE:
              if self.input_embedding_dim>0:
-@@ -306,6 +318,42 @@
-         output = torch.stack(out, dim=1)
+@@ -307,6 +324,42 @@
          
          return output, query, pos, neg, mask, latent_dis, prototype_dis
-+
+ 
 +    def decode_only(self, h_t, x, y_cov, labels, batches_seen):
 +        # Group 27: the same decoder loop as in forward, but the decoder state and
 +        # the adaptive graph come from the encoder state h_t only
@@ -99,6 +113,7 @@
 +                    go = labels[:, t, ...]
 +        output = torch.stack(out, dim=1)
 +        return output, None, None, None, None, None, None
- 
++
  def print_params(model):
      # print trainable params
+     param_count = 0
